@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>Arcade 積木學院</title>
+<meta name="description" content="Arcade 積木學院：仿 MakeCode Arcade 的積木程式學習網站，過關賺金幣，到商店購買造型與升級。單一 HTML 檔，免安裝、免網路。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#4b2b8f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' rx='3' fill='%234b2b8f'/%3E%3Cpath d='M4 5h8v6H4z' fill='%2387f2ff'/%3E%3Cpath d='M6 7h1v1H6zM9 7h1v1H9z' fill='%23000'/%3E%3C/svg%3E">
+<style>/*__CSS__*/</style>
+</head>
+<body class="login">
+<header id="hdr">
+  <div class="brand" id="btnHome" title="關卡地圖">
+    <svg viewBox="0 0 24 24" width="28" height="28"><rect x="2" y="4" width="20" height="16" rx="4" fill="#fff"/><rect x="5" y="7" width="14" height="8" rx="1.5" fill="#4b2b8f"/><rect x="8" y="9" width="2" height="2" fill="#87f2ff"/><rect x="14" y="9" width="2" height="2" fill="#87f2ff"/><circle cx="7" cy="17.5" r="1.2" fill="#4b2b8f"/><circle cx="17" cy="17.5" r="1.2" fill="#ff2121"/></svg>
+    <span class="brandTxt">Arcade <b>積木學院</b></span>
+  </div>
+  <div class="modeSwitch" role="tablist">
+    <button id="tabBlocks" class="on" role="tab"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 3h5v2h2V3h5v4H2zM2 9h12v4H2z" fill="currentColor"/></svg> 積木</button>
+    <button id="tabJs" role="tab"><span style="font-family:Consolas,monospace;font-weight:700">{ }</span> JavaScript</button>
+  </div>
+  <div class="hdrRight">
+    <span class="trackChip sOnly" id="trackChip"></span>
+    <span class="phaseChip sOnly" id="phaseChip"></span>
+    <button class="hbtn tdBtn sOnly" id="btnTD" title="我的塔防"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M2 15V6h2V4h2v2h1V3h2v3h1V4h2v2h2v9H9v-3a1 1 0 0 0-2 0v3z" fill="currentColor"/></svg><span id="tdBtnTxt">塔防</span></button>
+    <button class="hbtn sOnly" id="btnMap" title="關卡地圖"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M1 3l4-2 6 2 4-2v12l-4 2-6-2-4 2z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 1v12M11 3v12" stroke="currentColor" stroke-width="1.5"/></svg><span>關卡</span></button>
+    <button class="hbtn sOnly" id="btnPlaza" title="創作工坊與遊戲廣場（20 關全過解鎖）">🎨 <span>創作坊</span></button>
+    <div class="coins sOnly" id="coinBox" title="金幣（到塔防買武器）"><i class="coinIco"></i><b id="coinNum">0</b></div>
+    <span class="who" id="whoAmI"></span>
+    <button class="hbtn testExit" id="btnTestExit" title="結束試玩，回到教師後台">↩ <span>回到教師後台</span></button>
+    <button class="hbtn" id="btnLogout" title="登出"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M6 2H2v12h4M10 4l4 4-4 4M14 8H6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>登出</span></button>
+  </div>
+</header>
+<main id="main">
+  <section id="left">
+    <div id="console" class="console">
+      <div class="scr"><canvas id="sim" width="640" height="480"></canvas><div id="simOverlay"></div></div>
+      <div class="ctrls">
+        <div class="dpad" id="dpad">
+          <button data-btn="up" class="dp up" aria-label="上"></button>
+          <button data-btn="left" class="dp left" aria-label="左"></button>
+          <button data-btn="right" class="dp right" aria-label="右"></button>
+          <button data-btn="down" class="dp down" aria-label="下"></button>
+          <i class="dpc"></i>
+        </div>
+        <div class="ab">
+          <button data-btn="B" class="abb b">B</button>
+          <button data-btn="A" class="abb a">A</button>
+        </div>
+      </div>
+      <div class="menuBtns"><span>MENU</span><span>RESET</span></div>
+    </div>
+    <div class="simbar">
+      <button id="simStop" title="停止"><svg viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button>
+      <button id="simRestart" title="重新開始"><svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.6-3.7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 1v4.5H8.5z" fill="currentColor"/></svg></button>
+      <button id="simSlow" title="慢動作"><svg viewBox="0 0 16 16"><path d="M2 12c0-4 3-7 7-7 3 0 5 2 5 4s-2 3-4 3H2z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="13" cy="4" r="1.6" fill="currentColor"/></svg></button>
+      <button id="simMute" title="靜音"><svg viewBox="0 0 16 16"><path d="M2 6h3l4-3v10L5 10H2z" fill="currentColor"/><path class="wv" d="M11 5.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+      <button id="simFull" title="全螢幕"><svg viewBox="0 0 16 16"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+    </div>
+    <div id="mission" class="mission"></div>
+  </section>
+  <section id="right">
+    <div id="blocklyDiv"></div>
+    <pre id="jsView" class="hidden"></pre>
+    <div class="wsTools">
+      <button id="wsUndo" title="復原"><svg viewBox="0 0 16 16"><path d="M5 4L1 8l4 4V9h5a3 3 0 0 1 0 6h-1v-2h1a1 1 0 0 0 0-2H5z" fill="currentColor" transform="translate(0 -2)"/></svg></button>
+      <button id="wsRedo" title="重做"><svg viewBox="0 0 16 16"><path d="M11 4l4 4-4 4V9H6a3 3 0 0 0 0 6h1v-2H6a1 1 0 0 1 0-2h5z" fill="currentColor" transform="translate(0 -2)"/></svg></button>
+      <button id="wsZoomIn" title="放大"><svg viewBox="0 0 16 16"><path d="M7 2h2v5h5v2H9v5H7V9H2V7h5z" fill="currentColor"/></svg></button>
+      <button id="wsZoomOut" title="縮小"><svg viewBox="0 0 16 16"><path d="M2 7h12v2H2z" fill="currentColor"/></svg></button>
+    </div>
+    <div class="botbar">
+      <button id="btnReset" class="bb ghost" title="重設這一關的程式">重設</button>
+      <div class="pname"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 2h9l3 3v9H2z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 2v4h5V2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span id="pname">未命名</span></div>
+      <button id="btnExport" class="bb" title="下載程式">下載</button>
+      <button id="btnImport" class="bb ghost" title="匯入程式">匯入</button>
+      <input id="fileIn" type="file" accept=".json,application/json" hidden>
+    </div>
+  </section>
+</main>
+<section id="tdView" class="hidden">
+  <div class="tdTop"><b class="tdTitle">🏰 我的塔防</b><span class="tdSub">回合制：先佈置武器，再開戰；戰鬥中不能更改</span><span class="tdAudio"><button id="tdMusic" title="背景音樂">🎵</button><button id="tdSfx" title="音效">🔊</button></span><button class="tdBack" id="tdBack" title="回到 MakeCode Arcade 積木關卡，完成任務賺金幣"><span class="tbIco"><svg viewBox="0 0 24 24" width="26" height="26"><rect x="2" y="4" width="20" height="16" rx="4" fill="#fff"/><rect x="5" y="7" width="14" height="8" rx="1.5" fill="#1f8a4c"/><rect x="8" y="9" width="2" height="2" fill="#b8ffd2"/><rect x="14" y="9" width="2" height="2" fill="#b8ffd2"/><circle cx="7" cy="17.5" r="1.2" fill="#1f8a4c"/><circle cx="17" cy="17.5" r="1.2" fill="#ff4d4d"/></svg></span><span class="tbTxt"><b>回到 MakeCode Arcade 闖關</b><small>寫積木、完成任務，賺更多金幣</small></span><span class="tbArrow">▶</span></button></div>
+  <div class="tdBody">
+    <div class="tdStage" id="tdStage"><div class="tdMapWrap"><canvas id="tdCanvas" width="960" height="576"></canvas><div id="tdBanner"></div></div></div>
+    <aside id="tdSide"></aside>
+  </div>
+</section>
+<section id="teacherView" class="hidden"></section>
+<section id="loginView" class="hidden"></section>
+<div id="modal" class="modal hidden"><div class="mbox" id="mbox"></div></div>
+<div id="toast"></div>
+<div id="flyCoins"></div>
+<!--__VENDOR__-->
+<script>/*__APP__*/</script>
+</body>
+</html>
