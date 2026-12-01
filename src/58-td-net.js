@@ -8,7 +8,8 @@ const NET = (() => {
   const KEY = 'arcade-academy.net3';
   let cfg = { url: '', mode: '', role: '', sid: '', token: '', cid: '', seat: '', user: '', ttoken: '', tcid: '' };
   try { Object.assign(cfg, JSON.parse(STORE.get(KEY) || '{}')); } catch (e) { /* */ }
-  if (!cfg.url && typeof BACKEND_URL === 'string' && BACKEND_URL) cfg.url = BACKEND_URL;
+  // the class server built into this copy of the site (src/05-config.js) is used unless a teacher set another one
+  if (!cfg.url && typeof BACKEND_URL === 'string' && BACKEND_URL) { cfg.url = BACKEND_URL; cfg.mode = 'gas'; }
   const saveCfg = () => STORE.set(KEY, JSON.stringify(cfg));
 
   // ---------------- shared rules ----------------

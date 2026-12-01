@@ -3408,7 +3408,7 @@ function shadeHex(hex, k) { const n = parseInt(hex.slice(1), 16), f = (v) => Mat
 // ---- 05-config.js ----
 // Class back end: paste your Apps Script web-app URL here before publishing to GitHub Pages
 // (teachers can also set it in 塔防基地 → 老師管理). Empty = demo mode with simulated classmates.
-const BACKEND_URL = '';
+const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbwnEv3jjB0Hl4CZdzuhONhm-zp2GwKMefltauWEdXkUAP5pEvI1lgyELZoLyEEHw5BI/exec';
 
 // ---- 10-palette.js ----
 // Arcade palette, image format, and the procedural picture gallery (no asset files, like Cinderwatch).
@@ -6483,7 +6483,8 @@ const NET = (() => {
   const KEY = 'arcade-academy.net3';
   let cfg = { url: '', mode: '', role: '', sid: '', token: '', cid: '', seat: '', user: '', ttoken: '', tcid: '' };
   try { Object.assign(cfg, JSON.parse(STORE.get(KEY) || '{}')); } catch (e) { /* */ }
-  if (!cfg.url && typeof BACKEND_URL === 'string' && BACKEND_URL) cfg.url = BACKEND_URL;
+  // the class server built into this copy of the site (src/05-config.js) is used unless a teacher set another one
+  if (!cfg.url && typeof BACKEND_URL === 'string' && BACKEND_URL) { cfg.url = BACKEND_URL; cfg.mode = 'gas'; }
   const saveCfg = () => STORE.set(KEY, JSON.stringify(cfg));
 
   // ---------------- shared rules ----------------
