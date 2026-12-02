@@ -84,6 +84,11 @@ post(Object.assign({ action: 'tset', cid: '501', maxLevel: 2 }, T));
 { const r = A({ action: 'clear', level: 'topdown-3', total: 2 }); ok(!r.ok && r.blocked && /開放到第 2 關/.test(r.error), 'level above the teacher limit is refused: ' + r.error); }
 { const r = A({ action: 'clear', level: 'shooter-1', total: 2 }); ok(!r.ok && r.blocked, 'level of another track is refused'); }
 { const r = A({ action: 'buyhint', level: 'topdown-3', kind: 'hint' }); ok(!r.ok, 'no hints for a closed level'); }
+clearCache();
+ok(!post({ action: 'theal', cid: '501', sid: '*' }).ok, 'healing needs a teacher token');
+{ const h = post(Object.assign({ action: 'theal', cid: '501', sid: '*' }, T));
+  ok(h.ok && h.students.length && h.students.every((x) => x.td.hp === 20), 'teacher heals the whole class to 20 (healed ' + h.healed + ')');
+  ok(A({ action: 'sync' }).me.td.hp === 20, 'student sees the healed castle'); }
 { const r = A({ action: 'sync' }); ok(r.cls.maxLevel === 2, 'students see the limit'); }
 post(Object.assign({ action: 'tset', cid: '501', maxLevel: 40 }, T));
 { const r = A({ action: 'clear', level: 'topdown-5', total: 2 }); ok(!r.ok && /前一關/.test(r.error), 'free mode: cannot skip ahead'); }

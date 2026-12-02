@@ -791,6 +791,12 @@ const TDS = (() => {
         db.students.forEach((x) => { if (x.cid === req.cid && (req.sid === '*' || x.sid === req.sid)) x.td = newTd(); });
         return teacherView(db, req.cid, now);
       }
+      case 'theal': {
+        if (!isTeacher()) return { ok: false, error: '請重新登入', trelogin: true };
+        let n = 0;
+        db.students.forEach((x) => { if (x.cid === req.cid && (req.sid === '*' || x.sid === req.sid) && x.td.hp < TDD.BASE_HP) { x.td.hp = TDD.BASE_HP; n++; } });
+        const v = teacherView(db, req.cid, now); v.healed = n; return v;
+      }
       case 'tremove': {
         if (!isTeacher()) return { ok: false, error: '請重新登入', trelogin: true };
         db.students = db.students.filter((x) => x.sid !== req.sid);

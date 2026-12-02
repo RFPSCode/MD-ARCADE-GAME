@@ -646,3 +646,8 @@ body{letter-spacing:.01em}
 .tTracks{display:flex;gap:8px;flex-wrap:wrap}.tTracks .mbtn{flex:none;padding:8px 14px}
 .addOne .grid3{grid-template-columns:90px 1fr 1fr}
 .gate{background:#fff8e6;border:1px solid #f5d48a;border-radius:12px;padding:10px 12px;margin-bottom:12px}.gate select{min-width:0;flex:1}.gate .mbtn{flex:none;padding:6px 12px}
+
+/* live student table: keep inside the card */
+.tblWrap{overflow-x:auto;max-width:100%}
+.stbl .pbar{flex-wrap:wrap;width:180px;vertical-align:middle}.stbl .pbar i{width:7px;height:7px}
+.stbl [data-heal]{margin-left:4px;color:#e0245e;border-color:#f6c1d1;background:#fff0f5}

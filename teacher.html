@@ -655,6 +655,11 @@ body{letter-spacing:.01em}
 .tTracks{display:flex;gap:8px;flex-wrap:wrap}.tTracks .mbtn{flex:none;padding:8px 14px}
 .addOne .grid3{grid-template-columns:90px 1fr 1fr}
 .gate{background:#fff8e6;border:1px solid #f5d48a;border-radius:12px;padding:10px 12px;margin-bottom:12px}.gate select{min-width:0;flex:1}.gate .mbtn{flex:none;padding:6px 12px}
+
+/* live student table: keep inside the card */
+.tblWrap{overflow-x:auto;max-width:100%}
+.stbl .pbar{flex-wrap:wrap;width:180px;vertical-align:middle}.stbl .pbar i{width:7px;height:7px}
+.stbl [data-heal]{margin-left:4px;color:#e0245e;border-color:#f6c1d1;background:#fff0f5}
 </style>
 </head>
 <body class="login">
@@ -6914,6 +6919,12 @@ const NET = (() => {
         db.students.forEach((x) => { if (x.cid === req.cid && (req.sid === '*' || x.sid === req.sid)) x.td = newTd(); });
         return teacherView(db, req.cid, now);
       }
+      case 'theal': {
+        if (!isTeacher()) return { ok: false, error: '請重新登入', trelogin: true };
+        let n = 0;
+        db.students.forEach((x) => { if (x.cid === req.cid && (req.sid === '*' || x.sid === req.sid) && x.td.hp < TDD.BASE_HP) { x.td.hp = TDD.BASE_HP; n++; } });
+        const v = teacherView(db, req.cid, now); v.healed = n; return v;
+      }
       case 'tremove': {
         if (!isTeacher()) return { ok: false, error: '請重新登入', trelogin: true };
         db.students = db.students.filter((x) => x.sid !== req.sid);
@@ -8593,17 +8604,20 @@ const TEACH = (() => {
     body.innerHTML = '<div class="tGrid"><div>' +
       '<div class="card"><h4>🧭 闖關模式</h4><div class="seg2" id="tMode"><button data-mode="free"><b>🗺 自由闖關</b><small>學生自己的步調：每過一關就領金幣，每過兩關（新概念＋複習）打一波塔防</small></button><button data-mode="teacher"><b>🧑‍🏫 老師控制</b><small>老師指定關卡和截止時間，到點依完成任務發金幣，全班同時開戰</small></button></div></div>' +
       '<div class="card" id="tRound" style="margin-top:12px"></div>' +
-      '<div class="card" style="margin-top:12px"><h4>📺 全班塔防 <span id="tGridInfo" class="note" style="margin:0 0 0 8px"></span><button class="mbtn" id="tProj" style="margin-left:auto;flex:none">⛶ 投影</button></h4><div class="miniGrid" id="tMinis"></div></div>' +
+      '<div class="card" style="margin-top:12px"><h4>📺 全班塔防 <span id="tGridInfo" class="note" style="margin:0 0 0 8px"></span><button class="mbtn" id="tHealAll" style="margin-left:auto;flex:none">❤ 全班補滿血</button><button class="mbtn" id="tProj" style="flex:none">⛶ 投影</button></h4><div class="miniGrid" id="tMinis"></div></div>' +
       '</div><div>' +
       '<div class="card"><h4>🎮 闖關類型</h4><div class="tracks" id="tTracks"></div></div>' +
-      '<div class="card" style="margin-top:12px"><h4>👹 魔王難易度</h4><div class="seg4" id="tBoss">' + Object.keys(TDD.BOSS).map((k) => '<button data-boss="' + k + '">' + TDD.BOSS[k].name + '</button>').join('') + '</div><p class="note">影響每一波敵人的血量和第 8 波魔王。每位學生有自己的地圖和城堡（血量 ' + TDD.BASE_HP + '），失守時城堡會修好，下次重打同一波。</p></div>' +
-      '<div class="card" style="margin-top:12px"><h4>👥 學生 <span id="tCount" class="note" style="margin:0 0 0 6px"></span></h4><table class="stbl"><thead><tr><th>座號</th><th>姓名</th><th id="tColTask">闖關</th><th class="n">金幣</th><th>塔防</th></tr></thead><tbody id="tStudents"></tbody></table></div>' +
+      '<div class="card" style="margin-top:12px"><h4>👹 魔王難易度</h4><div class="seg4" id="tBoss">' + Object.keys(TDD.BOSS).map((k) => '<button data-boss="' + k + '">' + TDD.BOSS[k].name + '</button>').join('') + '</div><p class="note">影響每一波敵人的血量和第 10、20 波魔王。每位學生有自己的地圖和城堡（血量 ' + TDD.BASE_HP + '），失守時城堡會修好，下次重打同一波。學生表格的 ❤ 可幫單一學生補滿血。</p></div>' +
+      '<div class="card" style="margin-top:12px"><h4>👥 學生 <span id="tCount" class="note" style="margin:0 0 0 6px"></span></h4><div class="tblWrap"><table class="stbl"><thead><tr><th>座號</th><th>姓名</th><th id="tColTask">闖關</th><th class="n">金幣</th><th>塔防</th></tr></thead><tbody id="tStudents"></tbody></table></div></div>' +
       '</div></div>';
     body.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => {
       if (b.dataset.mode === c.mode) return;
       UI.confirmBox(b.dataset.mode === 'teacher' ? '切換到「老師控制」？學生要等你開始回合，才知道要做哪一關。' : '切換到「自由闖關」？進行中的回合會結束。', '切換', '取消', (ok) => ok && call('tset', { mode: b.dataset.mode }).then(render));
     });
     body.querySelectorAll('[data-boss]').forEach((b) => b.onclick = () => call('tset', { boss: b.dataset.boss }).then((x) => x.ok && toast('魔王難易度：' + TDD.BOSS[b.dataset.boss].name)));
+    const heal = (sid, msg) => UI.confirmBox(msg, '補滿', '取消', (ok) => ok && call('theal', { sid }).then((x) => x.ok && toast(x.healed ? '已補滿 ' + x.healed + ' 人的城堡血量（' + TDD.BASE_HP + '❤）' : '大家的血量本來就是滿的')));
+    $('tHealAll').onclick = () => heal('*', '把全班每個人的城堡血量都補滿到 ' + TDD.BASE_HP + '❤？');
+    $('tStudents').onclick = (e) => { const b = e.target.closest('[data-heal]'); if (b) heal(b.dataset.heal, '把 ' + b.dataset.nm + ' 的城堡血量補滿到 ' + TDD.BASE_HP + '❤？'); };
     $('tProj').onclick = () => { const w = $('tMinis'); if (document.fullscreenElement) document.exitFullscreen(); else if (w.requestFullscreen) w.requestFullscreen().catch(() => toast('這個瀏覽器不支援全螢幕')); };
     T.miniKey = '';
   }
@@ -8697,7 +8711,7 @@ const TEACH = (() => {
           const done = tr.levels.map((l) => !!(s.prog[l.id] && s.prog[l.id].n));
           prog = '<span class="pbar">' + done.map((x) => '<i class="' + (x ? 'on' : '') + '"></i>').join('') + '</span> ' + done.filter(Boolean).length + '/' + done.length;
         }
-        return '<tr>' + seatCell(s.seat) + '<td><span class="dot' + (s.on ? ' on' : '') + '"></span>' + esc(s.name) + '</td><td>' + prog + '</td><td class="n">' + fmt(s.coins) + '</td><td>' + s.td.wave + '/' + TDD.WAVES + '・' + s.td.hp + '❤・🏯' + s.td.towers.length + '</td></tr>';
+        return '<tr>' + seatCell(s.seat) + '<td><span class="dot' + (s.on ? ' on' : '') + '"></span>' + esc(s.name) + '</td><td>' + prog + '</td><td class="n">' + fmt(s.coins) + '</td><td>' + s.td.wave + '/' + TDD.WAVES + '・' + s.td.hp + '❤・🏯' + s.td.towers.length + (s.td.hp < TDD.BASE_HP ? ' <button class="tiny" data-heal="' + s.sid + '" data-nm="' + esc(s.name) + '" title="幫他補滿血量">❤+</button>' : '') + '</td></tr>';
       }).join('') || '<tr><td colspan="5" class="note">還沒有學生帳號，請到「帳號」匯入名冊。</td></tr>');
       if (performance.now() - (T.lastMini || 0) > 100) { T.lastMini = performance.now(); minis(); }
     }
@@ -8877,13 +8891,14 @@ const TEACH = (() => {
     const d = T.data;
     body.innerHTML = '<div class="tGrid"><div>' +
       '<div class="card"><h4>🏫 班級</h4><div class="grid2"><div class="field"><label>班級名稱</label><input id="sName" value="' + esc(d.cls.name) + '"></div><div class="field"><label>&nbsp;</label><button class="mbtn" id="sSave">儲存</button></div></div>' +
-      '<div class="mrow"><input id="sAmt" type="number" value="100" style="width:90px;padding:6px;border:2px solid #d7d3e6;border-radius:8px"><button class="mbtn" id="sGrant">全班加金幣</button><button class="mbtn" id="sTd">全班塔防重來</button></div>' +
+      '<div class="mrow"><input id="sAmt" type="number" value="100" style="width:90px;padding:6px;border:2px solid #d7d3e6;border-radius:8px"><button class="mbtn" id="sGrant">全班加金幣</button><button class="mbtn" id="sHeal">全班補滿血</button><button class="mbtn" id="sTd">全班塔防重來</button></div>' +
       '<div class="mrow"><button class="mbtn" id="sDel" style="color:#c00">刪除這個班級</button></div></div>' +
       '</div><div>' +
       '<div class="card"><h4>🔑 教師帳號</h4><p class="note" style="margin-top:0">預設是 admin / 8888，上線前請一定要修改。</p><div class="field"><label>目前的密碼</label><input id="sOld" type="password"></div><div class="grid2"><div class="field"><label>新帳號</label><input id="sUser" value="' + esc(NET.cfg.user) + '"></div><div class="field"><label>新密碼</label><input id="sPass" type="password"></div></div><button class="mbtn primary" id="sPw">修改</button><p class="note">登入保護：要輸入圖片驗證碼；連續錯 5 次會鎖定教師登入 10 分鐘；登入憑證 12 小時後失效。</p></div>' +
       '</div></div>';
     $('sSave').onclick = () => call('tset', { name: $('sName').value.trim() }).then((x) => x.ok && (toast('已儲存'), render()));
     $('sGrant').onclick = () => { const n = +$('sAmt').value || 0; UI.confirmBox('全班每人加 ' + n + ' 金幣？', '確定', '取消', (ok) => ok && call('grant', { sid: '*', amount: n }).then((x) => x.ok && toast('已發放'))); };
+    $('sHeal').onclick = () => UI.confirmBox('把全班每個人的城堡血量都補滿到 ' + TDD.BASE_HP + '❤？（波數、塔、金幣不變）', '補滿', '取消', (ok) => ok && call('theal', { sid: '*' }).then((x) => x.ok && toast('已補滿 ' + (x.healed || 0) + ' 人')));
     $('sTd').onclick = () => UI.confirmBox('全班的塔防都從第 1 波重新開始？（塔會清空，不退金幣）', '重來', '取消', (ok) => ok && call('tresettd', { sid: '*' }).then((x) => x.ok && toast('已重設')));
     $('sDel').onclick = () => UI.confirmBox('刪除班級「' + esc(d.cls.name) + '」和全部學生資料？無法復原。', '刪除', '取消', (ok) => ok && call('tclass', { op: 'delete', cid: d.cls.cid }).then(() => { NET.cfg.tcid = ''; NET.saveCfg(); call('tsync').then(render); }));
     $('sPw').onclick = async () => {
