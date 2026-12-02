@@ -644,3 +644,4 @@ body{letter-spacing:.01em}
 .lgBox.single .lgCard{width:min(460px,100%)}
 .lgBox.single .lgFoot{max-width:620px}
 .tTracks{display:flex;gap:8px;flex-wrap:wrap}.tTracks .mbtn{flex:none;padding:8px 14px}
+.addOne .grid3{grid-template-columns:90px 1fr 1fr}

@@ -186,7 +186,11 @@ const TEACH = (() => {
   // ---- 帳號 ----
   function renderRoster(body) {
     const d = T.data;
+    const taken = new Set(d.students.map((x) => x.seat)); let nextSeat = 1; while (taken.has(nextSeat) && nextSeat < 60) nextSeat++;
     body.innerHTML = '<div class="tGrid"><div>' +
+      '<div class="card addOne"><h4>➕ 新增一位學生</h4>' +
+      '<div class="grid3"><div class="field"><label>座號</label><input id="aoSeat" type="number" min="1" max="60" value="' + nextSeat + '"></div><div class="field"><label>姓名</label><input id="aoName" maxlength="12" placeholder="例如：王小明"></div><div class="field"><label>密碼（可空白）</label><input id="aoPw" maxlength="12" placeholder="空白＝自動 4 碼"></div></div>' +
+      '<div class="mrow"><button class="mbtn primary" id="aoGo">➕ 新增學生</button></div><p class="note" style="margin:6px 0 0">轉學生或漏掉的同學用這裡加；座號會自動帶入下一個空號。加好後可以單獨印這位同學的帳號卡。</p></div>' +
       '<div class="card"><h4>📥 匯入名冊</h4><p class="note" style="margin-top:0">每行一位：<b>座號,姓名</b>（可加第三欄密碼）。也可以只貼姓名，一行一個，座號會從 1 號依序編。可直接從 Excel 複製兩欄貼上。</p>' +
       '<textarea id="rsTxt" rows="9" placeholder="1,王小明&#10;2,李小華&#10;3,陳大同"></textarea>' +
       '<div class="grid2"><div class="field"><label>密碼</label><select id="rsPw"><option value="keep">用名冊上的密碼（空白自動產生 4 碼）</option><option value="4">自動產生 4 碼數字</option><option value="6">自動產生 6 碼英數</option></select></div><div class="field"><label>&nbsp;</label><label class="chk"><input type="checkbox" id="rsReset"> 已有的學生也重設密碼</label></div></div>' +
@@ -198,6 +202,24 @@ const TEACH = (() => {
       '<table class="stbl"><thead><tr><th>座號</th><th>姓名</th><th>密碼</th><th></th></tr></thead><tbody>' +
       d.students.map((s) => '<tr>' + seatCell(s.seat) + '<td>' + esc(s.name) + '</td><td style="font-family:Consolas,monospace">' + (T.showPw ? esc(s.pw) : '••••') + '</td><td><button class="tiny" data-rp="' + s.sid + '">重設密碼</button> <button class="tiny" data-rm="' + s.sid + '" title="刪除">✕</button></td></tr>').join('') +
       '</tbody></table>' + (d.students.length ? '' : '<p class="note">還沒有學生。</p>') + '</div></div></div>';
+    // add one student (fails safe: an existing seat is only replaced after the teacher confirms)
+    $('aoGo').onclick = async () => {
+      const seat = parseInt($('aoSeat').value, 10), name = $('aoName').value.trim(), pw = $('aoPw').value.trim();
+      if (!seat || seat < 1 || seat > 60) { toast('座號請填 1–60'); return; }
+      if (!name) { toast('請填姓名'); $('aoName').focus(); return; }
+      if (pw && !/^[0-9A-Za-z]{3,12}$/.test(pw)) { toast('密碼請用 3–12 個英文字母或數字'); return; }
+      const go = async () => {
+        const r = await call('troster', { rows: [{ seat, name, pw }], pwMode: 'keep' });
+        if (!r.ok) return;
+        const s2 = (r.students || T.data.students).find((x) => x.seat === seat);
+        T.showPw = true; render();
+        if (s2) UI.confirmBox('已新增 <b>' + String(seat).padStart(2, '0') + ' 號 ' + esc(s2.name) + '</b><br>密碼：<b style="font:800 22px Consolas,monospace">' + esc(s2.pw) + '</b>', '🖨 印這位同學的帳號卡', '完成', (ok) => ok && cards([s2.sid]));
+      };
+      const old = d.students.find((x) => x.seat === seat);
+      if (old) UI.confirmBox(String(seat).padStart(2, '0') + ' 號已經是「' + esc(old.name) + '」。要把姓名改成「' + esc(name) + '」嗎？<br><small>他的金幣、進度和塔防都會保留' + (pw ? '，密碼會改成新的' : '，密碼不變') + '。</small>', '改成新姓名', '取消', (ok) => ok && go());
+      else go();
+    };
+    $('aoName').onkeydown = (e) => { if (e.key === 'Enter') $('aoGo').click(); };
     $('rsFile').onclick = () => $('rsIn').click();
     $('rsIn').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) $('rsTxt').value = (await f.text()).replace(/^﻿/, ''); };
     $('rsGo').onclick = async () => {
@@ -221,8 +243,8 @@ const TEACH = (() => {
     body.querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => UI.confirmBox('刪除這位學生？他的金幣、進度和塔防都會刪除。', '刪除', '取消', (ok) => ok && call('tremove', { sid: b.dataset.rm }).then(render)));
   }
   // A4 account cards: 2480×3508 PNG pages (300 dpi), 3 × 8 cards with dashed cut lines
-  function cards() {
-    const d = T.data, list = d.students;
+  function cards(only) {
+    const d = T.data, list = only ? d.students.filter((x) => only.indexOf(x.sid) >= 0) : d.students;
     if (!list.length) { toast('還沒有學生'); return; }
     const W = 2480, H = 3508, M = 90, COLS = 3, ROWS = 8, cw = (W - M * 2) / COLS, ch = (H - M * 2) / ROWS, per = COLS * ROWS;
     const pages = [];
