@@ -6,7 +6,9 @@
   - **`index.html`：學生網址**，只有學生登入。
   - **`teacher.html`：教師網址**，只有教師登入（驗證碼＋鎖定）。教師網址不要給學生。
   - 兩個檔案內容相同、只差登入頁，所以老師在教師網址也能進入後台的所有功能。單機示範模式下，學生頁底下有「（示範用）試試教師後台」連結，連上班級伺服器後就不會出現。
-- 後端是 Google Apps Script + 試算表（見 `backend/SETUP.md`）。
+- 後端有兩種，規則完全相同，選一種部署：
+  - **Firebase**（Cloud Functions + Firestore + Hosting，速度快、適合多班同時上課）：見 `firebase/README.md`。
+  - **Google Apps Script + 試算表**（免費、不用綁信用卡）：見 `backend/SETUP.md`。試算表版的資料可以用 `exportJson` 匯出，再在 Firebase 版教師後台匯入。
 - 沒有後端時是**單機示範模式**：資料存在瀏覽器裡，有一個「示範班」和 15 位模擬同學。同一台電腦開兩個分頁，一個登入教師、一個登入學生，就能看到兩邊互動。
 
 ## 帳號（照「程式邏輯大冒險」的做法）
@@ -183,11 +185,13 @@
 | `src/78-login.js` | 登入 |
 | `backend/server.js` | Apps Script 的儲存與鎖定 |
 | `backend/Code.gs` | 由建置腳本產生，**不要手改** |
+| `firebase/functions/server.js`、`index.js` | Firebase 版的儲存（Firestore）與 HTTP 入口 |
+| `firebase/functions/core.js`、`firebase/public/*` | 由建置腳本產生（規則、連到 `/api` 的網頁），**不要手改** |
 
 ## 建置與測試
 
 ```bash
-python3 tools/build.py      # 產生 index.html（學生）、teacher.html（教師）和 backend/Code.gs
+python3 tools/build.py      # 產生 index.html（學生）、teacher.html（教師）、backend/Code.gs 和 firebase/（public、functions/core.js）
 python3 tools/levels.py     # 160 關各用解答＋模擬操作跑一遍（可指定：levels.py platform:4,5）
 START=1 python3 tools/levels.py   # 反過來：用每關的「起始程式」跑，確認不會直接過關
 python3 tools/audit_blocks.py     # 起始程式只用學過的積木、解答不超出工具箱
@@ -197,6 +201,7 @@ python3 tools/td_maps.py          # 四張地圖的截圖（佈置＋第 14、20
 python3 tools/exploits.py   # 偷吃步測試：沒建立敵人、碰到不扣命… 都不能過關
 node tools/balance.js       # 塔防平衡：不同收入、四種魔王難度下 20 波的結果
 node tools/gas_test.js      # 用假的 Apps Script 服務跑 Code.gs（帳號、結算、開戰、成績、自製遊戲）
+node tools/fb_test.js       # 同一套情境跑 Firebase 版伺服器（記憶體裡的假 Firestore），另測刪班與匯入
 python3 tools/flow.py       # 教師＋學生兩個分頁：自由模式、老師控制回合、名冊、帳號卡、成績
 python3 tools/look.py       # 積木外觀截圖（積木清單、工作區）
 ```

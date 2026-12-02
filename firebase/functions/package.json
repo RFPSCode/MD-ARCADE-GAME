@@ -1,0 +1,11 @@
+{
+  "name": "arcade-academy-functions",
+  "private": true,
+  "description": "Arcade 積木學院 班級伺服器（Cloud Functions + Firestore）",
+  "main": "index.js",
+  "engines": { "node": "22" },
+  "dependencies": {
+    "firebase-admin": "^14.5.1",
+    "firebase-functions": "^7.4.0"
+  }
+}

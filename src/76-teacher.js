@@ -59,7 +59,7 @@ const TEACH = (() => {
     $('tCls').innerHTML = d.classes.map((c) => '<option value="' + esc(c.cid) + '"' + (d.cls && c.cid === d.cls.cid ? ' selected' : '') + ' style="color:' + classColor(c.cid) + '">■ ' + esc(c.name) + '（' + esc(c.cid) + '，' + c.n + ' 人）</option>').join('') || '<option>（還沒有班級）</option>';
     document.querySelectorAll('[data-tab]').forEach((b) => { b.classList.toggle('on', b.dataset.tab === T.tab); if (b.dataset.tab === 'games') { const c = d.cls && (d.classes.find((x) => x.cid === d.cls.cid) || {}).pending; b.innerHTML = '🎨 作品' + (c ? ' <span class="pill bad">' + c + '</span>' : ''); } });
     body._h = '';
-    if (!d.cls) { body.innerHTML = '<div class="card"><h4>開始使用</h4><p>還沒有班級。按上面的「＋ 新增班級」，再到「帳號」匯入學生名冊。</p></div>'; return; }
+    if (!d.cls) { body.innerHTML = '<div class="card"><h4>開始使用</h4><p>還沒有班級。按上面的「＋ 新增班級」，再到「帳號」匯入學生名冊。</p></div>' + importHtml(); bindImport(); return; }
     if (T.tab === 'live') renderLive(body);
     else if (T.tab === 'roster') renderRoster(body);
     else if (T.tab === 'grades') renderGrades(body);
@@ -375,8 +375,10 @@ const TEACH = (() => {
       '<div class="mrow"><input id="sAmt" type="number" value="100" style="width:90px;padding:6px;border:2px solid #d7d3e6;border-radius:8px"><button class="mbtn" id="sGrant">全班加金幣</button><button class="mbtn" id="sHeal">全班補滿血</button><button class="mbtn" id="sTd">全班塔防重來</button></div>' +
       '<div class="mrow"><button class="mbtn" id="sDel" style="color:#c00">刪除這個班級</button></div></div>' +
       '</div><div>' +
+      importHtml() +
       '<div class="card"><h4>🔑 教師帳號</h4><p class="note" style="margin-top:0">預設是 admin / 8888，上線前請一定要修改。</p><div class="field"><label>目前的密碼</label><input id="sOld" type="password"></div><div class="grid2"><div class="field"><label>新帳號</label><input id="sUser" value="' + esc(NET.cfg.user) + '"></div><div class="field"><label>新密碼</label><input id="sPass" type="password"></div></div><button class="mbtn primary" id="sPw">修改</button><p class="note">登入保護：要輸入圖片驗證碼；連續錯 5 次會鎖定教師登入 10 分鐘；登入憑證 12 小時後失效。</p></div>' +
       '</div></div>';
+    bindImport();
     $('sSave').onclick = () => call('tset', { name: $('sName').value.trim() }).then((x) => x.ok && (toast('已儲存'), render()));
     $('sGrant').onclick = () => { const n = +$('sAmt').value || 0; UI.confirmBox('全班每人加 ' + n + ' 金幣？', '確定', '取消', (ok) => ok && call('grant', { sid: '*', amount: n }).then((x) => x.ok && toast('已發放'))); };
     $('sHeal').onclick = () => UI.confirmBox('把全班每個人的城堡血量都補滿到 ' + TDD.BASE_HP + '❤？（波數、塔、金幣不變）', '補滿', '取消', (ok) => ok && call('theal', { sid: '*' }).then((x) => x.ok && toast('已補滿 ' + (x.healed || 0) + ' 人')));
@@ -385,6 +387,25 @@ const TEACH = (() => {
     $('sPw').onclick = async () => {
       const r = await call('tpass', { oldPass: $('sOld').value, newUser: $('sUser').value.trim(), newPass: $('sPass').value });
       if (r.ok) { NET.cfg.user = $('sUser').value.trim(); NET.saveCfg(); toast('已修改教師帳號密碼'); }
+    };
+  }
+  // ---- moving from the Apps Script version (Google Sheets) to Firebase ----
+  function importHtml() {
+    return '<div class="card" style="margin-top:12px"><h4>📦 從舊伺服器搬資料</h4><p class="note" style="margin-top:0">從 Google 試算表版（Apps Script）搬到 Firebase 時使用：在舊的 Apps Script 編輯器執行 <b>exportJson</b>，把雲端硬碟裡的 <b>arcade-export.json</b> 下載後選在這裡。<b>這個伺服器現有的班級、學生和作品會被取代</b>（教師帳密不變）。</p>' +
+      '<div class="mrow"><input type="file" id="sImpFile" accept=".json,application/json" style="flex:1"><button class="mbtn" id="sImp">匯入</button></div></div>';
+  }
+  function bindImport() {
+    const b = $('sImp'); if (!b) return;
+    b.onclick = () => {
+      const f = $('sImpFile').files[0]; if (!f) { toast('先選擇 arcade-export.json'); return; }
+      f.text().then((txt) => {
+        let data; try { data = JSON.parse(txt); } catch (e) { toast('這不是正確的 JSON 檔'); return; }
+        if (!data || !Array.isArray(data.classes) || !Array.isArray(data.students)) { toast('檔案格式不對：請用 exportJson 匯出的檔案'); return; }
+        UI.confirmBox('匯入 ' + data.classes.length + ' 個班級、' + data.students.length + ' 位學生、' + (data.games || []).length + ' 個作品？<br><small>這個伺服器現有的班級、學生和作品會被取代。</small>', '匯入', '取消', (ok) => ok && call('timport', { data }).then((x) => {
+          if (x.ok) { toast('已匯入 ' + x.imported.classes + ' 個班級、' + x.imported.students + ' 位學生'); NET.cfg.tcid = ''; NET.saveCfg(); call('tsync').then(render); }
+          else if (x.error === 'unknown action') toast('這個伺服器不是 Firebase 版，不能匯入');
+        }));
+      });
     };
   }
   function frame() {

@@ -32,7 +32,7 @@ const LOGIN = (() => {
       '<button class="bigBtn" style="background:#4b2b8f;box-shadow:0 4px 0 #2e1a5c">進入教師後台 ▶</button></form>' : '') +
       '<div class="lgFoot">' + (demo ? '目前是<b>單機示範模式</b>：資料只存在這台電腦。' + (TEACHER_PAGE || demoTeacher ? '教師：<b>admin / 8888</b>。' : '學生：「示範班」座號 <b>16–25</b>，密碼 <b>1234</b>（1–15 號是模擬同學）。') : '已連線到班級伺服器。') +
       (demo && !TEACHER_PAGE ? ' <a href="#" id="lgDemoSwap">' + (demoTeacher ? '← 回到學生登入' : '（示範用）試試教師後台 →') + '</a>' : '') +
-      '<details><summary>伺服器設定（老師用）</summary><div>Apps Script 網址（留空＝單機示範模式）<input id="lgUrl" value="' + esc(c.mode === 'demo' ? '' : c.url || '') + '" placeholder="https://script.google.com/macros/s/…/exec"><button type="button" id="lgSaveUrl">儲存</button> <button type="button" id="lgResetDemo" style="background:#eee;color:#333">重設示範資料</button></div></details></div>' +
+      '<details><summary>伺服器設定（老師用）</summary><div>伺服器網址：Apps Script 的 /exec 網址，或 Firebase 網站的 /api（留空＝單機示範模式）<input id="lgUrl" value="' + esc(c.mode === 'demo' ? '' : c.url || '') + '" placeholder="https://script.google.com/macros/s/…/exec"><button type="button" id="lgSaveUrl">儲存</button> <button type="button" id="lgResetDemo" style="background:#eee;color:#333">重設示範資料</button></div></details></div>' +
       '</div>';
     if ($('lgDemoSwap')) $('lgDemoSwap').onclick = (e) => { e.preventDefault(); demoTeacher = !demoTeacher; show(); };
     if ($('lgS')) $('lgS').onsubmit = async (e) => {
@@ -70,7 +70,7 @@ const LOGIN = (() => {
     loadClasses(c);
   }
   function bindSettings() {
-    $('lgSaveUrl').onclick = () => { const u = $('lgUrl').value.trim(); if (u && !/\/exec(\?|$)/.test(u)) { toast('網址要以 /exec 結尾'); return; } NET.cfg.url = u; NET.cfg.mode = u ? 'gas' : 'demo'; NET.saveCfg(); toast(u ? '已設定班級伺服器' : '已切換為示範模式'); show(); };
+    $('lgSaveUrl').onclick = () => { const u = $('lgUrl').value.trim(); if (u && !/\/exec(\?|$)/.test(u) && !/^(https:\/\/[^\s]+)?\/api$/.test(u)) { toast('網址要以 /exec（Apps Script）或 /api（Firebase）結尾'); return; } NET.cfg.url = u; NET.cfg.mode = u ? 'gas' : 'demo'; NET.saveCfg(); toast(u ? '已設定班級伺服器' : '已切換為示範模式'); show(); };
     $('lgResetDemo').onclick = () => UI.confirmBox('要清除示範模式的所有資料（班級、學生、金幣、塔防）嗎？', '清除', '取消', (ok) => { if (ok) { NET.resetDemo(); toast('已重設'); show(); } });
   }
   // class list from the server (student sign-in only)

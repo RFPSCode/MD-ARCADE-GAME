@@ -974,3 +974,13 @@ function handle(req) {
     return r;
   } finally { lock.releaseLock(); }
 }
+
+// 搬到 Firebase 用：在 Apps Script 編輯器上方選「exportJson」按「執行」，
+// 雲端硬碟會出現 arcade-export.json（班級、學生帳號與進度、自製遊戲），下載後到 Firebase 版教師後台「設定 → 從舊伺服器搬資料」匯入。
+function exportJson() {
+  const db = loadSheets();
+  const data = { app: 'arcade-academy', exportedAt: new Date().toISOString(), classes: db.classes, students: db.students, games: db.games };
+  const file = DriveApp.createFile('arcade-export.json', JSON.stringify(data), 'application/json');
+  Logger.log('已匯出 ' + db.classes.length + ' 個班級、' + db.students.length + ' 位學生：' + file.getUrl());
+  return file.getUrl();
+}

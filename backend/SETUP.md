@@ -1,5 +1,7 @@
 # 班級伺服器設定（約 10 分鐘）
 
+> 想改用 Firebase（Cloud Functions + Firestore）部署，請看 `firebase/README.md`；試算表裡的資料可以用 `exportJson` 匯出後搬過去。
+
 ## 1. 建立試算表與程式
 
 1. 在 Google 雲端硬碟新增一個 Google 試算表，命名為「Arcade 積木學院」。

@@ -47,6 +47,13 @@ def backend():
     out = head + util + tdd + tds + '\n// ---- shared rules (from src/58-td-net.js) ----\n' + rules + '\n' + wrapper
     with open(os.path.join(ROOT, 'backend', 'Code.gs'), 'w', encoding='utf-8') as f:
         f.write(out)
+    # firebase/functions/core.js = the same rules for the Firebase version (Cloud Functions + Firestore)
+    fhead = ('/**\n * Arcade 積木學院 — 遊戲規則（Firebase 版伺服器用）\n'
+             ' * 這個檔案由 tools/build.py 產生，和前端、Apps Script 版的規則完全相同。請勿直接修改。\n */\n\'use strict\';\n')
+    core = fhead + util + tdd + tds + '\n// ---- shared rules (from src/58-td-net.js) ----\n' + rules + '\nmodule.exports = { rules, TDD, TDS, LEVELS };\n'
+    os.makedirs(os.path.join(ROOT, 'firebase', 'functions'), exist_ok=True)
+    with open(os.path.join(ROOT, 'firebase', 'functions', 'core.js'), 'w', encoding='utf-8') as f:
+        f.write(core)
 
 
 def main():
@@ -63,6 +70,14 @@ def main():
     tout = os.path.join(ROOT, 'teacher.html')
     with open(tout, 'w', encoding='utf-8') as f:
         f.write(teacher)
+    # firebase/public: the same pages, talking to the Cloud Function at /api on the same site
+    import re
+    pub = os.path.join(ROOT, 'firebase', 'public'); os.makedirs(pub, exist_ok=True)
+    pat = re.compile(r"const BACKEND_URL = '[^']*';")
+    for name, page in (('index.html', html), ('teacher.html', teacher)):
+        assert len(pat.findall(page)) == 1, name
+        with open(os.path.join(pub, name), 'w', encoding='utf-8') as f:
+            f.write(pat.sub("const BACKEND_URL = '/api';", page))
     print('built %d bytes -> %s (+ teacher.html)' % (len(html), ', '.join(outs)))
 
 
