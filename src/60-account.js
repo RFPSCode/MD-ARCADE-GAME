@@ -55,9 +55,17 @@ const ACCT = (() => {
   const canFight = () => !test && !teacherMode() && A.me && A.me.td.wave < TDD.WAVES && NET.wavesEarned(cleared()) >= A.me.td.wave + 1;
   function unlocked(l) {
     if (FLAGS.all === '1' || test) return true;
-    if (teacherMode()) { const max = A.sess ? A.sess.level : (A.cls.maxLevel || 1); return l.idx <= max; }
+    if (l.idx > limit()) return false;
+    if (teacherMode()) return true;
     return l.idx === 1 || !!prog(l.track.id + '-' + (l.idx - 1));
   }
+  // the highest level the teacher has opened (same rule as the server's levelLimit)
+  function limit() {
+    if (test || !A.cls) return NET.LEVELS;
+    if (teacherMode() && A.sess && A.sess.phase !== 'none') return A.sess.level;
+    return Math.max(1, Math.min(NET.LEVELS, A.cls.maxLevel || NET.LEVELS));
+  }
+  const lockReason = (l) => (l.idx > limit() ? '老師目前開放到第 ' + limit() + ' 關' : '先完成前一關才能解鎖');
   // workspaces per student, per level
   const codeKey = () => 'arcade-academy.code.' + (NET.isDemo() ? 'demo.' : '') + (A.me ? A.me.sid : 'x');
   let codes = null;
@@ -65,5 +73,5 @@ const ACCT = (() => {
   const getCode = (id) => { if (!codes) loadCodes(); return codes[id]; };
   const setCode = (id, st) => { if (!codes) loadCodes(); if (st) codes[id] = st; else delete codes[id]; STORE.set(codeKey(), JSON.stringify(codes)); };
   function signOut() { test = false; A.me = null; A.cls = null; A.sess = null; A.board = []; codes = null; }
-  return { A, startTest, get testing() { return test; }, take, call, sNow, coins, track, teacherMode, phase, prog, used, cleared, owesWave, canFight, unlocked, getCode, setCode, signOut, reloadCodes: () => { codes = null; } };
+  return { A, startTest, get testing() { return test; }, take, call, sNow, coins, track, teacherMode, phase, prog, used, cleared, owesWave, canFight, unlocked, limit, lockReason, getCode, setCode, signOut, reloadCodes: () => { codes = null; } };
 })();

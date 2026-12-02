@@ -79,6 +79,14 @@ post(Object.assign({ action: 'tset', cid: '501', track: 'shooter' }, T));
 r = A({ action: 'sync' }); ok(r.me.td.towers.every((t) => !(t.x === 3 && t.y === 5)) && r.me.coins === c1 + 50, 'tower on the new map path refunded in full');
 r = A({ action: 'place', x: 3, y: 5, type: 'archer' }); ok(!r.ok, 'cannot build on the space map path');
 post(Object.assign({ action: 'tset', cid: '501', track: 'topdown' }, T));
+// level gate: the teacher opens levels up to N, the server refuses anything beyond (free mode, one by one)
+post(Object.assign({ action: 'tset', cid: '501', maxLevel: 2 }, T));
+{ const r = A({ action: 'clear', level: 'topdown-3', total: 2 }); ok(!r.ok && r.blocked && /開放到第 2 關/.test(r.error), 'level above the teacher limit is refused: ' + r.error); }
+{ const r = A({ action: 'clear', level: 'shooter-1', total: 2 }); ok(!r.ok && r.blocked, 'level of another track is refused'); }
+{ const r = A({ action: 'buyhint', level: 'topdown-3', kind: 'hint' }); ok(!r.ok, 'no hints for a closed level'); }
+{ const r = A({ action: 'sync' }); ok(r.cls.maxLevel === 2, 'students see the limit'); }
+post(Object.assign({ action: 'tset', cid: '501', maxLevel: 40 }, T));
+{ const r = A({ action: 'clear', level: 'topdown-5', total: 2 }); ok(!r.ok && /前一關/.test(r.error), 'free mode: cannot skip ahead'); }
 post(Object.assign({ action: 'tset', cid: '501', mode: 'teacher' }, T));
 r = post(Object.assign({ action: 'round', cid: '501', op: 'start', level: 3, minutes: 1, build: 10 }, T));
 ok(r.ok && r.sess.phase === 'code', 'round started');
@@ -96,6 +104,7 @@ r = post(Object.assign({ action: 'tgrades', cid: '501' }, T));
 ok(r.logs.length >= 6, 'grades log read back from the Logs sheet (' + r.logs.length + ' rows)');
 vm.runInContext('Date.now = __rn;', ctx);
 // student games: publish needs all 20 levels, the teacher approves, a classmate who finished a track plays it
+post(Object.assign({ action: 'tset', cid: '501', mode: 'free' }, T)); // back to free mode (no round limits)
 let pr = A({ action: 'publish', track: 'topdown', title: 'X', code: '{"blocks":{"languageVersion":0,"blocks":[]}}' });
 ok(!pr.ok, 'cannot publish before clearing 40 levels');
 for (let k = 1; k <= 40; k++) A({ action: 'clear', level: 'topdown-' + k, total: 2 });

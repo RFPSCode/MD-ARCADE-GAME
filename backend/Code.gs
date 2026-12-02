@@ -451,7 +451,7 @@ const TDS = (() => {
   // ---- views ----
   const online = (s, now) => now - (s.seen || 0) < 60000;
   const boardOf = (db, cid, now) => db.students.filter((s) => s.cid === cid).map((s) => ({ seat: s.seat, name: s.name, wave: s.td.wave, hp: s.td.hp, towers: s.td.towers.length, last: s.td.last, on: online(s, now), cleared: s.clearedNow || 0 }));
-  function pubCls(c) { return { cid: c.cid, name: c.name, mode: c.mode, track: c.track, boss: c.boss, maxLevel: c.maxLevel }; }
+  function pubCls(c) { return { cid: c.cid, name: c.name, mode: c.mode, track: c.track, boss: c.boss, maxLevel: clamp((c.maxLevel | 0) || LEVELS, 1, LEVELS) }; }
   function pubSess(c, s, now) {
     const se = c.session; if (!se) return null;
     const o = { id: se.id, level: se.level, codeEnd: se.codeEnd, battleAt: se.battleAt, settled: !!se.settled, resolved: !!se.resolved, phase: phaseOf(se, now) };
@@ -514,6 +514,18 @@ const TDS = (() => {
   }
   const rid = (n) => { let x = ''; while (x.length < n) x += Math.random().toString(36).slice(2); return x.slice(0, n); };
   function sec(db) { const a = db.admin; if (!a.sec) a.sec = { caps: {}, fails: 0, lockUntil: 0, tokens: [] }; return a.sec; }
+  function levelLimit(cls) {
+    if (cls.mode === 'teacher' && cls.session && cls.session.phase !== 'none') return clamp(cls.session.level | 0, 1, LEVELS);
+    return clamp((cls.maxLevel | 0) || LEVELS, 1, LEVELS);
+  }
+  function levelBlocked(cls, s, id) {
+    const m = /^([a-z]+)-(\d+)$/.exec(String(id || '')); if (!m) return '關卡代碼不對';
+    if (m[1] !== cls.track) return '這不是老師設定的闖關類型';
+    const idx = +m[2], lim = levelLimit(cls);
+    if (idx > lim) return '老師目前開放到第 ' + lim + ' 關';
+    if (cls.mode !== 'teacher' && idx > 1 && !s.prog[m[1] + '-' + (idx - 1)]) return '先完成前一關才能解鎖';
+    return '';
+  }
   function rules(db, req, now) {
     if (!db.games) db.games = [];
     if (!db.v5) { // towers from the earlier version: 飛鏢塔 → 弓箭塔, 冰凍塔 → 冰霜塔
@@ -552,9 +564,13 @@ const TDS = (() => {
         return Object.assign(studentView(db, st, now), { token: st.token });
       }
       case 'sync': { const e = auth(); if (e) return e; s.seen = now; return studentView(db, s, now); }
+      // ---- which levels a student may play right now (the server decides, the screen only follows) ----
+      // free mode: up to the class limit set by the teacher, one after another;
+      // teacher mode: up to this round's level while a round runs, otherwise up to the class limit.
       case 'tasks': {
         const e = auth(); if (e) return e;
         const id = String(req.level), done = clamp(req.done | 0, 0, 20), total = clamp(req.total | 0, 0, 20);
+        { const bl = levelBlocked(cls, s, id); if (bl) return { ok: false, error: bl, blocked: true }; }
         const t = s.tasks[id] || (s.tasks[id] = { best: 0, total });
         t.total = total; if (done > t.best) t.best = done;
         return studentView(db, s, now);
@@ -562,6 +578,7 @@ const TDS = (() => {
       case 'clear': {
         const e = auth(); if (e) return e;
         const id = String(req.level), u = s.used[id] || {};
+        { const bl = levelBlocked(cls, s, id); if (bl) return Object.assign(studentView(db, s, now), { ok: false, error: bl, blocked: true }); }
         const p = s.prog[id] || { n: 0, stars: 0 };
         const free = cls.mode !== 'teacher';
         const r = free ? reward(s, id) : { amt: 0, first: !p.n, later: true };
@@ -574,6 +591,7 @@ const TDS = (() => {
       }
       case 'buyhint': {
         const e = auth(); if (e) return e;
+        { const bl = levelBlocked(cls, s, req.level); if (bl) return { ok: false, error: bl }; }
         const kind = req.kind === 'sol' ? 'sol' : 'hint', u = s.used[req.level] || (s.used[req.level] = {});
         if (!u[kind]) { const c = hintCost(req.level, kind); if (s.coins < c) return { ok: false, error: '金幣不夠' }; s.coins -= c; u[kind] = 1; }
         return studentView(db, s, now);

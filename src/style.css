@@ -645,3 +645,4 @@ body{letter-spacing:.01em}
 .lgBox.single .lgFoot{max-width:620px}
 .tTracks{display:flex;gap:8px;flex-wrap:wrap}.tTracks .mbtn{flex:none;padding:8px 14px}
 .addOne .grid3{grid-template-columns:90px 1fr 1fr}
+.gate{background:#fff8e6;border:1px solid #f5d48a;border-radius:12px;padding:10px 12px;margin-bottom:12px}.gate select{min-width:0;flex:1}.gate .mbtn{flex:none;padding:6px 12px}

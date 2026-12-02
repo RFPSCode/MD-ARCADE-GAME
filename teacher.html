@@ -654,6 +654,7 @@ body{letter-spacing:.01em}
 .lgBox.single .lgFoot{max-width:620px}
 .tTracks{display:flex;gap:8px;flex-wrap:wrap}.tTracks .mbtn{flex:none;padding:8px 14px}
 .addOne .grid3{grid-template-columns:90px 1fr 1fr}
+.gate{background:#fff8e6;border:1px solid #f5d48a;border-radius:12px;padding:10px 12px;margin-bottom:12px}.gate select{min-width:0;flex:1}.gate .mbtn{flex:none;padding:6px 12px}
 </style>
 </head>
 <body class="login">
@@ -6485,7 +6486,8 @@ const NET = (() => {
   let cfg = { url: '', mode: '', role: '', sid: '', token: '', cid: '', seat: '', user: '', ttoken: '', tcid: '' };
   try { Object.assign(cfg, JSON.parse(STORE.get(KEY) || '{}')); } catch (e) { /* */ }
   // the class server built into this copy of the site (src/05-config.js) is used unless a teacher set another one
-  if (!cfg.url && typeof BACKEND_URL === 'string' && BACKEND_URL) { cfg.url = BACKEND_URL; cfg.mode = 'gas'; }
+  // (only for the published site; a copy opened from disk stays in the offline demo unless a server is set)
+  if (!cfg.url && typeof BACKEND_URL === 'string' && BACKEND_URL && /^https?:$/.test(location.protocol)) { cfg.url = BACKEND_URL; cfg.mode = 'gas'; }
   const saveCfg = () => STORE.set(KEY, JSON.stringify(cfg));
 
   // ---------------- shared rules ----------------
@@ -6572,7 +6574,7 @@ const NET = (() => {
   // ---- views ----
   const online = (s, now) => now - (s.seen || 0) < 60000;
   const boardOf = (db, cid, now) => db.students.filter((s) => s.cid === cid).map((s) => ({ seat: s.seat, name: s.name, wave: s.td.wave, hp: s.td.hp, towers: s.td.towers.length, last: s.td.last, on: online(s, now), cleared: s.clearedNow || 0 }));
-  function pubCls(c) { return { cid: c.cid, name: c.name, mode: c.mode, track: c.track, boss: c.boss, maxLevel: c.maxLevel }; }
+  function pubCls(c) { return { cid: c.cid, name: c.name, mode: c.mode, track: c.track, boss: c.boss, maxLevel: clamp((c.maxLevel | 0) || LEVELS, 1, LEVELS) }; }
   function pubSess(c, s, now) {
     const se = c.session; if (!se) return null;
     const o = { id: se.id, level: se.level, codeEnd: se.codeEnd, battleAt: se.battleAt, settled: !!se.settled, resolved: !!se.resolved, phase: phaseOf(se, now) };
@@ -6635,6 +6637,18 @@ const NET = (() => {
   }
   const rid = (n) => { let x = ''; while (x.length < n) x += Math.random().toString(36).slice(2); return x.slice(0, n); };
   function sec(db) { const a = db.admin; if (!a.sec) a.sec = { caps: {}, fails: 0, lockUntil: 0, tokens: [] }; return a.sec; }
+  function levelLimit(cls) {
+    if (cls.mode === 'teacher' && cls.session && cls.session.phase !== 'none') return clamp(cls.session.level | 0, 1, LEVELS);
+    return clamp((cls.maxLevel | 0) || LEVELS, 1, LEVELS);
+  }
+  function levelBlocked(cls, s, id) {
+    const m = /^([a-z]+)-(\d+)$/.exec(String(id || '')); if (!m) return '關卡代碼不對';
+    if (m[1] !== cls.track) return '這不是老師設定的闖關類型';
+    const idx = +m[2], lim = levelLimit(cls);
+    if (idx > lim) return '老師目前開放到第 ' + lim + ' 關';
+    if (cls.mode !== 'teacher' && idx > 1 && !s.prog[m[1] + '-' + (idx - 1)]) return '先完成前一關才能解鎖';
+    return '';
+  }
   function rules(db, req, now) {
     if (!db.games) db.games = [];
     if (!db.v5) { // towers from the earlier version: 飛鏢塔 → 弓箭塔, 冰凍塔 → 冰霜塔
@@ -6673,9 +6687,13 @@ const NET = (() => {
         return Object.assign(studentView(db, st, now), { token: st.token });
       }
       case 'sync': { const e = auth(); if (e) return e; s.seen = now; return studentView(db, s, now); }
+      // ---- which levels a student may play right now (the server decides, the screen only follows) ----
+      // free mode: up to the class limit set by the teacher, one after another;
+      // teacher mode: up to this round's level while a round runs, otherwise up to the class limit.
       case 'tasks': {
         const e = auth(); if (e) return e;
         const id = String(req.level), done = clamp(req.done | 0, 0, 20), total = clamp(req.total | 0, 0, 20);
+        { const bl = levelBlocked(cls, s, id); if (bl) return { ok: false, error: bl, blocked: true }; }
         const t = s.tasks[id] || (s.tasks[id] = { best: 0, total });
         t.total = total; if (done > t.best) t.best = done;
         return studentView(db, s, now);
@@ -6683,6 +6701,7 @@ const NET = (() => {
       case 'clear': {
         const e = auth(); if (e) return e;
         const id = String(req.level), u = s.used[id] || {};
+        { const bl = levelBlocked(cls, s, id); if (bl) return Object.assign(studentView(db, s, now), { ok: false, error: bl, blocked: true }); }
         const p = s.prog[id] || { n: 0, stars: 0 };
         const free = cls.mode !== 'teacher';
         const r = free ? reward(s, id) : { amt: 0, first: !p.n, later: true };
@@ -6695,6 +6714,7 @@ const NET = (() => {
       }
       case 'buyhint': {
         const e = auth(); if (e) return e;
+        { const bl = levelBlocked(cls, s, req.level); if (bl) return { ok: false, error: bl }; }
         const kind = req.kind === 'sol' ? 'sol' : 'hint', u = s.used[req.level] || (s.used[req.level] = {});
         if (!u[kind]) { const c = hintCost(req.level, kind); if (s.coins < c) return { ok: false, error: '金幣不夠' }; s.coins -= c; u[kind] = 1; }
         return studentView(db, s, now);
@@ -7570,9 +7590,17 @@ const ACCT = (() => {
   const canFight = () => !test && !teacherMode() && A.me && A.me.td.wave < TDD.WAVES && NET.wavesEarned(cleared()) >= A.me.td.wave + 1;
   function unlocked(l) {
     if (FLAGS.all === '1' || test) return true;
-    if (teacherMode()) { const max = A.sess ? A.sess.level : (A.cls.maxLevel || 1); return l.idx <= max; }
+    if (l.idx > limit()) return false;
+    if (teacherMode()) return true;
     return l.idx === 1 || !!prog(l.track.id + '-' + (l.idx - 1));
   }
+  // the highest level the teacher has opened (same rule as the server's levelLimit)
+  function limit() {
+    if (test || !A.cls) return NET.LEVELS;
+    if (teacherMode() && A.sess && A.sess.phase !== 'none') return A.sess.level;
+    return Math.max(1, Math.min(NET.LEVELS, A.cls.maxLevel || NET.LEVELS));
+  }
+  const lockReason = (l) => (l.idx > limit() ? '老師目前開放到第 ' + limit() + ' 關' : '先完成前一關才能解鎖');
   // workspaces per student, per level
   const codeKey = () => 'arcade-academy.code.' + (NET.isDemo() ? 'demo.' : '') + (A.me ? A.me.sid : 'x');
   let codes = null;
@@ -7580,7 +7608,7 @@ const ACCT = (() => {
   const getCode = (id) => { if (!codes) loadCodes(); return codes[id]; };
   const setCode = (id, st) => { if (!codes) loadCodes(); if (st) codes[id] = st; else delete codes[id]; STORE.set(codeKey(), JSON.stringify(codes)); };
   function signOut() { test = false; A.me = null; A.cls = null; A.sess = null; A.board = []; codes = null; }
-  return { A, startTest, get testing() { return test; }, take, call, sNow, coins, track, teacherMode, phase, prog, used, cleared, owesWave, canFight, unlocked, getCode, setCode, signOut, reloadCodes: () => { codes = null; } };
+  return { A, startTest, get testing() { return test; }, take, call, sNow, coins, track, teacherMode, phase, prog, used, cleared, owesWave, canFight, unlocked, limit, lockReason, getCode, setCode, signOut, reloadCodes: () => { codes = null; } };
 })();
 
 // ---- 70-imgeditor.js ----
@@ -7915,7 +7943,7 @@ const UI = (() => {
     sessionWon.add(l.id);
     AU.sfx('fanfare');
     const r0 = await ACCT.call('clear', { level: l.id, total: l.checks.length });
-    if (!r0.ok) { toast('過關了，但沒有存到：' + r0.error); sessionWon.delete(l.id); return; }
+    if (!r0.ok) { toast(r0.blocked ? '🔒 ' + r0.error + '，這一關先不算過關' : '過關了，但沒有存到：' + r0.error, 3500); sessionWon.delete(l.id); return; }
     const r = r0.reward, stars = ACCT.prog(l.id).stars;
     const next = l.track.levels[l.idx], tm = ACCT.teacherMode(), owes = ACCT.owesWave();
     const waveN = ACCT.A.me.td.wave + 1;
@@ -7962,7 +7990,7 @@ const UI = (() => {
   }
   // ---------------- before a level: everyone's tower defence ----------------
   function startLevel(l) {
-    if (!ACCT.unlocked(l)) { toast(ACCT.teacherMode() ? '老師還沒開放這一關' : '先完成前一關才能解鎖'); AU.sfx('deny'); return; }
+    if (!ACCT.unlocked(l)) { toast(ACCT.lockReason(l)); AU.sfx('deny'); return; }
     if (!ACCT.prog(l.id) && ACCT.owesWave()) { toast('先打完這一波塔防，再挑戰新的關卡！'); TDUI.show(true); return; }
     const me = ACCT.A.me;
     modal(titled('第 ' + l.idx + ' 關：' + esc(l.title), '<p class="note" style="margin:0 0 8px">開始之前，看看全班的塔防進度。你守住了 <b>' + me.td.wave + ' / ' + TDD.WAVES + '</b> 波，基地血量 <b>' + me.td.hp + '</b>。</p>' +
@@ -7976,7 +8004,7 @@ const UI = (() => {
   // ---------------- level map ----------------
   function openMap() {
     const tr = ACCT.track();
-    let html = '<p style="margin:0 0 12px;color:#555">' + tr.icon + ' <b>' + esc(tr.name) + '</b>：' + esc(tr.desc) + '<br><small style="color:#888">闖關類型由老師設定。' + (ACCT.teacherMode() ? '現在是<b>老師控制模式</b>，老師開放到第 ' + (ACCT.A.sess ? ACCT.A.sess.level : ACCT.A.cls.maxLevel) + ' 關。' : '自由模式：每過兩關（新概念＋🔁複習）打一波塔防。') + '</small></p><div class="lvgrid">';
+    let html = '<p style="margin:0 0 12px;color:#555">' + tr.icon + ' <b>' + esc(tr.name) + '</b>：' + esc(tr.desc) + '<br><small style="color:#888">闖關類型由老師設定。' + (ACCT.teacherMode() ? '現在是<b>老師控制模式</b>，老師開放到第 ' + ACCT.limit() + ' 關。' : '自由模式：每過兩關（新概念＋🔁複習）打一波塔防。' + (ACCT.limit() < tr.levels.length ? '<b>老師目前開放到第 ' + ACCT.limit() + ' 關。</b>' : '')) + '</small></p><div class="lvgrid">';
     tr.levels.forEach((l) => {
       const done = ACCT.prog(l.id), open = ACCT.unlocked(l);
       html += '<button class="lv' + (done ? ' done' : '') + (open ? '' : ' locked') + (level === l ? ' cur' : '') + '" data-i="' + (l.idx - 1) + '"><span class="num">' + (open ? l.idx : '🔒') + '</span><span><div class="lt">' + esc(l.title) + '</div><div class="ls">' +
@@ -7987,7 +8015,7 @@ const UI = (() => {
     modal(titled('關卡地圖　<small style="font-size:13px;opacity:.8">已完成 ' + total + ' / ' + tr.levels.length + '</small>', html), { wide: true });
     document.querySelectorAll('.lv').forEach((b) => b.addEventListener('click', () => {
       const l = tr.levels[+b.dataset.i];
-      if (!ACCT.unlocked(l)) { toast('先完成前一關才能解鎖'); AU.sfx('deny'); return; }
+      if (!ACCT.unlocked(l)) { toast(ACCT.lockReason(l)); AU.sfx('deny'); return; }
       closeModal(); startLevel(l);
     }));
   }
@@ -8581,7 +8609,13 @@ const TEACH = (() => {
   }
   function roundHtml() {
     const d = T.data, c = d.cls, se = d.sess, now = sNow();
-    if (c.mode !== 'teacher') return '<h4>🗺 自由闖關中</h4><p class="note" style="margin:0">學生自己闖關：每過一關領金幣，每過兩關在自己的地圖打一波（共 ' + TDD.WAVES + ' 波，第 8 波是魔王）。要統一進度時，切換到「老师控制」。</p>'.replace('老师', '老師');
+    // level gate: students cannot clear (or earn coins for) any level above this
+    const tr0 = LV.track(c.track), lim = Math.min(c.maxLevel || tr0.levels.length, tr0.levels.length);
+    const gate = '<div class="gate"><div class="field"><label>🔓 開放到第幾關（學生不能做更後面的關卡）</label><div class="mrow" style="margin:0"><select id="gLim">' +
+      tr0.levels.map((l) => '<option value="' + l.idx + '"' + (l.idx === lim ? ' selected' : '') + '>第 ' + l.idx + ' 關：' + esc(l.title) + (l.idx === tr0.levels.length ? '（全部開放）' : '') + '</option>').join('') +
+      '</select><button class="mbtn" id="gPrev">− 1</button><button class="mbtn" id="gNext">+ 1</button><button class="mbtn" id="gAll">全部開放</button></div></div>' +
+      '<p class="note" style="margin:4px 0 0">' + (c.mode === 'teacher' ? '回合進行中以「這一回合的關卡」為準；回合結束後學生可以複習到這一關。' : '學生要一關一關過，最多只能做到這一關；伺服器也會擋，不會多拿金幣。') + '</p></div>';
+    if (c.mode !== 'teacher') return gate + '<h4>🗺 自由闖關中</h4><p class="note" style="margin:0">學生自己闖關：每過一關領金幣，每過兩關在自己的地圖打一波（共 ' + TDD.WAVES + ' 波，第 10、20 波有魔王）。要統一進度時，切換到「老师控制」。</p>'.replace('老师', '老師');
     const lvOpts = LV.track(c.track).levels.map((l) => '<option value="' + l.idx + '"' + (se && se.level === l.idx ? ' selected' : '') + '>第 ' + l.idx + ' 關：' + esc(l.title) + '</option>').join('');
     const ph = se ? se.phase : 'none';
     const steps = [['code', '① 闖關'], ['build', '② 結算＋佈置'], ['battle', '③ 全班開戰']].map(([k, n]) => '<span class="' + (ph === k ? 'on' : '') + '">' + n + '</span>').join('<i>›</i>');
@@ -8589,7 +8623,7 @@ const TEACH = (() => {
     if (ph === 'code') status = '<div class="bigclock">第 ' + se.level + ' 關　截止倒數 <b>' + mmss(se.codeEnd - now) + '</b></div>';
     else if (ph === 'build') status = '<div class="bigclock">已結算金幣　開戰倒數 <b>' + mmss(se.battleAt - now) + '</b></div>';
     else if (ph === 'battle') { const res = se.results ? Object.values(se.results) : []; status = '<div class="bigclock">⚔ 開戰！守住 <b>' + res.filter((x) => x.result === 'win').length + '</b> 人・失守 <b>' + res.filter((x) => x.result === 'lose').length + '</b> 人</div>'; }
-    return '<h4>🧑‍🏫 回合控制 <span class="steps">' + steps + '</span></h4>' + status +
+    return gate + '<h4>🧑‍🏫 回合控制 <span class="steps">' + steps + '</span></h4>' + status +
       '<div class="grid3"><div class="field"><label>這一回合的關卡</label><select id="rLevel">' + lvOpts + '</select></div><div class="field"><label>闖關時間（分鐘）</label><input id="rMin" type="number" value="' + (T.rMin || 10) + '" min="1" max="120"></div><div class="field"><label>佈置時間（秒）</label><input id="rBuild" type="number" value="' + (T.rBuild || 90) + '" min="10" max="1800"></div></div>' +
       '<div class="mrow">' + (ph === 'none' || ph === 'battle' ? '<button class="mbtn primary" id="rStart">▶ 開始' + (ph === 'battle' ? '下一' : '') + '回合</button>' : '') +
       (ph === 'code' ? '<button class="mbtn primary" id="rSettle">⏰ 立即截止並結算</button>' : '') +
@@ -8599,6 +8633,11 @@ const TEACH = (() => {
   }
   function bindRound() {
     const g = (id) => $(id);
+    const setLim = (n) => { const max = LV.track(T.data.cls.track).levels.length; n = Math.max(1, Math.min(max, n)); call('tset', { maxLevel: n }).then((x) => x.ok && toast(n >= max ? '已全部開放' : '學生現在可以做到第 ' + n + ' 關')); };
+    g('gLim') && (g('gLim').onchange = () => setLim(+g('gLim').value));
+    g('gPrev') && (g('gPrev').onclick = () => setLim(+g('gLim').value - 1));
+    g('gNext') && (g('gNext').onclick = () => setLim(+g('gLim').value + 1));
+    g('gAll') && (g('gAll').onclick = () => setLim(99));
     const params = () => { T.rMin = +g('rMin').value || 10; T.rBuild = +g('rBuild').value || 90; return { level: +g('rLevel').value, minutes: T.rMin, build: T.rBuild }; };
     g('rStart') && (g('rStart').onclick = () => call('round', Object.assign({ op: 'start' }, params())).then((x) => x.ok && toast('回合開始！學生畫面會切到第 ' + params().level + ' 關')));
     g('rSettle') && (g('rSettle').onclick = () => UI.confirmBox('現在就截止，依學生完成的任務發金幣？', '截止結算', '取消', (ok) => ok && call('round', Object.assign({ op: 'settle' }, params()))));

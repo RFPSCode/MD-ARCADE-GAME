@@ -101,7 +101,13 @@ const TEACH = (() => {
   }
   function roundHtml() {
     const d = T.data, c = d.cls, se = d.sess, now = sNow();
-    if (c.mode !== 'teacher') return '<h4>🗺 自由闖關中</h4><p class="note" style="margin:0">學生自己闖關：每過一關領金幣，每過兩關在自己的地圖打一波（共 ' + TDD.WAVES + ' 波，第 8 波是魔王）。要統一進度時，切換到「老师控制」。</p>'.replace('老师', '老師');
+    // level gate: students cannot clear (or earn coins for) any level above this
+    const tr0 = LV.track(c.track), lim = Math.min(c.maxLevel || tr0.levels.length, tr0.levels.length);
+    const gate = '<div class="gate"><div class="field"><label>🔓 開放到第幾關（學生不能做更後面的關卡）</label><div class="mrow" style="margin:0"><select id="gLim">' +
+      tr0.levels.map((l) => '<option value="' + l.idx + '"' + (l.idx === lim ? ' selected' : '') + '>第 ' + l.idx + ' 關：' + esc(l.title) + (l.idx === tr0.levels.length ? '（全部開放）' : '') + '</option>').join('') +
+      '</select><button class="mbtn" id="gPrev">− 1</button><button class="mbtn" id="gNext">+ 1</button><button class="mbtn" id="gAll">全部開放</button></div></div>' +
+      '<p class="note" style="margin:4px 0 0">' + (c.mode === 'teacher' ? '回合進行中以「這一回合的關卡」為準；回合結束後學生可以複習到這一關。' : '學生要一關一關過，最多只能做到這一關；伺服器也會擋，不會多拿金幣。') + '</p></div>';
+    if (c.mode !== 'teacher') return gate + '<h4>🗺 自由闖關中</h4><p class="note" style="margin:0">學生自己闖關：每過一關領金幣，每過兩關在自己的地圖打一波（共 ' + TDD.WAVES + ' 波，第 10、20 波有魔王）。要統一進度時，切換到「老师控制」。</p>'.replace('老师', '老師');
     const lvOpts = LV.track(c.track).levels.map((l) => '<option value="' + l.idx + '"' + (se && se.level === l.idx ? ' selected' : '') + '>第 ' + l.idx + ' 關：' + esc(l.title) + '</option>').join('');
     const ph = se ? se.phase : 'none';
     const steps = [['code', '① 闖關'], ['build', '② 結算＋佈置'], ['battle', '③ 全班開戰']].map(([k, n]) => '<span class="' + (ph === k ? 'on' : '') + '">' + n + '</span>').join('<i>›</i>');
@@ -109,7 +115,7 @@ const TEACH = (() => {
     if (ph === 'code') status = '<div class="bigclock">第 ' + se.level + ' 關　截止倒數 <b>' + mmss(se.codeEnd - now) + '</b></div>';
     else if (ph === 'build') status = '<div class="bigclock">已結算金幣　開戰倒數 <b>' + mmss(se.battleAt - now) + '</b></div>';
     else if (ph === 'battle') { const res = se.results ? Object.values(se.results) : []; status = '<div class="bigclock">⚔ 開戰！守住 <b>' + res.filter((x) => x.result === 'win').length + '</b> 人・失守 <b>' + res.filter((x) => x.result === 'lose').length + '</b> 人</div>'; }
-    return '<h4>🧑‍🏫 回合控制 <span class="steps">' + steps + '</span></h4>' + status +
+    return gate + '<h4>🧑‍🏫 回合控制 <span class="steps">' + steps + '</span></h4>' + status +
       '<div class="grid3"><div class="field"><label>這一回合的關卡</label><select id="rLevel">' + lvOpts + '</select></div><div class="field"><label>闖關時間（分鐘）</label><input id="rMin" type="number" value="' + (T.rMin || 10) + '" min="1" max="120"></div><div class="field"><label>佈置時間（秒）</label><input id="rBuild" type="number" value="' + (T.rBuild || 90) + '" min="10" max="1800"></div></div>' +
       '<div class="mrow">' + (ph === 'none' || ph === 'battle' ? '<button class="mbtn primary" id="rStart">▶ 開始' + (ph === 'battle' ? '下一' : '') + '回合</button>' : '') +
       (ph === 'code' ? '<button class="mbtn primary" id="rSettle">⏰ 立即截止並結算</button>' : '') +
@@ -119,6 +125,11 @@ const TEACH = (() => {
   }
   function bindRound() {
     const g = (id) => $(id);
+    const setLim = (n) => { const max = LV.track(T.data.cls.track).levels.length; n = Math.max(1, Math.min(max, n)); call('tset', { maxLevel: n }).then((x) => x.ok && toast(n >= max ? '已全部開放' : '學生現在可以做到第 ' + n + ' 關')); };
+    g('gLim') && (g('gLim').onchange = () => setLim(+g('gLim').value));
+    g('gPrev') && (g('gPrev').onclick = () => setLim(+g('gLim').value - 1));
+    g('gNext') && (g('gNext').onclick = () => setLim(+g('gLim').value + 1));
+    g('gAll') && (g('gAll').onclick = () => setLim(99));
     const params = () => { T.rMin = +g('rMin').value || 10; T.rBuild = +g('rBuild').value || 90; return { level: +g('rLevel').value, minutes: T.rMin, build: T.rBuild }; };
     g('rStart') && (g('rStart').onclick = () => call('round', Object.assign({ op: 'start' }, params())).then((x) => x.ok && toast('回合開始！學生畫面會切到第 ' + params().level + ' 關')));
     g('rSettle') && (g('rSettle').onclick = () => UI.confirmBox('現在就截止，依學生完成的任務發金幣？', '截止結算', '取消', (ok) => ok && call('round', Object.assign({ op: 'settle' }, params()))));

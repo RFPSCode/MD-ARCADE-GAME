@@ -218,7 +218,7 @@ const UI = (() => {
     sessionWon.add(l.id);
     AU.sfx('fanfare');
     const r0 = await ACCT.call('clear', { level: l.id, total: l.checks.length });
-    if (!r0.ok) { toast('過關了，但沒有存到：' + r0.error); sessionWon.delete(l.id); return; }
+    if (!r0.ok) { toast(r0.blocked ? '🔒 ' + r0.error + '，這一關先不算過關' : '過關了，但沒有存到：' + r0.error, 3500); sessionWon.delete(l.id); return; }
     const r = r0.reward, stars = ACCT.prog(l.id).stars;
     const next = l.track.levels[l.idx], tm = ACCT.teacherMode(), owes = ACCT.owesWave();
     const waveN = ACCT.A.me.td.wave + 1;
@@ -265,7 +265,7 @@ const UI = (() => {
   }
   // ---------------- before a level: everyone's tower defence ----------------
   function startLevel(l) {
-    if (!ACCT.unlocked(l)) { toast(ACCT.teacherMode() ? '老師還沒開放這一關' : '先完成前一關才能解鎖'); AU.sfx('deny'); return; }
+    if (!ACCT.unlocked(l)) { toast(ACCT.lockReason(l)); AU.sfx('deny'); return; }
     if (!ACCT.prog(l.id) && ACCT.owesWave()) { toast('先打完這一波塔防，再挑戰新的關卡！'); TDUI.show(true); return; }
     const me = ACCT.A.me;
     modal(titled('第 ' + l.idx + ' 關：' + esc(l.title), '<p class="note" style="margin:0 0 8px">開始之前，看看全班的塔防進度。你守住了 <b>' + me.td.wave + ' / ' + TDD.WAVES + '</b> 波，基地血量 <b>' + me.td.hp + '</b>。</p>' +
@@ -279,7 +279,7 @@ const UI = (() => {
   // ---------------- level map ----------------
   function openMap() {
     const tr = ACCT.track();
-    let html = '<p style="margin:0 0 12px;color:#555">' + tr.icon + ' <b>' + esc(tr.name) + '</b>：' + esc(tr.desc) + '<br><small style="color:#888">闖關類型由老師設定。' + (ACCT.teacherMode() ? '現在是<b>老師控制模式</b>，老師開放到第 ' + (ACCT.A.sess ? ACCT.A.sess.level : ACCT.A.cls.maxLevel) + ' 關。' : '自由模式：每過兩關（新概念＋🔁複習）打一波塔防。') + '</small></p><div class="lvgrid">';
+    let html = '<p style="margin:0 0 12px;color:#555">' + tr.icon + ' <b>' + esc(tr.name) + '</b>：' + esc(tr.desc) + '<br><small style="color:#888">闖關類型由老師設定。' + (ACCT.teacherMode() ? '現在是<b>老師控制模式</b>，老師開放到第 ' + ACCT.limit() + ' 關。' : '自由模式：每過兩關（新概念＋🔁複習）打一波塔防。' + (ACCT.limit() < tr.levels.length ? '<b>老師目前開放到第 ' + ACCT.limit() + ' 關。</b>' : '')) + '</small></p><div class="lvgrid">';
     tr.levels.forEach((l) => {
       const done = ACCT.prog(l.id), open = ACCT.unlocked(l);
       html += '<button class="lv' + (done ? ' done' : '') + (open ? '' : ' locked') + (level === l ? ' cur' : '') + '" data-i="' + (l.idx - 1) + '"><span class="num">' + (open ? l.idx : '🔒') + '</span><span><div class="lt">' + esc(l.title) + '</div><div class="ls">' +
@@ -290,7 +290,7 @@ const UI = (() => {
     modal(titled('關卡地圖　<small style="font-size:13px;opacity:.8">已完成 ' + total + ' / ' + tr.levels.length + '</small>', html), { wide: true });
     document.querySelectorAll('.lv').forEach((b) => b.addEventListener('click', () => {
       const l = tr.levels[+b.dataset.i];
-      if (!ACCT.unlocked(l)) { toast('先完成前一關才能解鎖'); AU.sfx('deny'); return; }
+      if (!ACCT.unlocked(l)) { toast(ACCT.lockReason(l)); AU.sfx('deny'); return; }
       closeModal(); startLevel(l);
     }));
   }
